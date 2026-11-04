@@ -9,8 +9,10 @@ import UiIcon from "../components/UiIcon";
 import {
   browserLocalPersistence,
   createUserWithEmailAndPassword,
+  GoogleAuthProvider,
   onAuthStateChanged,
   setPersistence,
+  signInWithPopup,
   updateProfile,
 } from "firebase/auth";
 import {
@@ -67,6 +69,58 @@ export default function RegisterPage() {
         ? current.filter((value) => value !== interest)
         : [...current, interest],
     );
+  };
+
+  const handleGoogleSignIn = async () => {
+    setErrorMessage("");
+    setStatusMessage("");
+
+    if (!auth || !db) {
+      setErrorMessage("Firebase registration is not configured. Please check environment variables.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await setPersistence(auth, browserLocalPersistence);
+      const credential = await signInWithPopup(auth, new GoogleAuthProvider());
+      const userRef = doc(db, "users", credential.user.uid);
+      const profileSnap = await getDoc(userRef);
+
+      if (!profileSnap.exists()) {
+        await setDoc(userRef, {
+          uid: credential.user.uid,
+          fullName: credential.user.displayName || "",
+          email: credential.user.email || "",
+          phoneNumber: "",
+          phone: "",
+          branch: "",
+          yearSemester: "",
+          year: "",
+          interests: [],
+          comments: "",
+          status: "Pending Approval",
+          membershipId: null,
+          createdAt: serverTimestamp(),
+        });
+      }
+
+      setIsLoggedInUser(true);
+      setEmail(credential.user.email || "");
+      setFullName(credential.user.displayName || "");
+      setStatusMessage("Google sign-in successful. Complete your registration details below.");
+    } catch (authErr: unknown) {
+      const errCode = (authErr as { code?: string })?.code || "";
+      if (errCode === "auth/popup-closed-by-user") {
+        setErrorMessage("Google sign-in was cancelled.");
+      } else if (errCode === "auth/account-exists-with-different-credential") {
+        setErrorMessage("An account already exists with this email. Sign in using your password.");
+      } else {
+        setErrorMessage(authErr instanceof Error ? authErr.message : "Google sign-in failed.");
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   useEffect(() => {
@@ -352,6 +406,23 @@ export default function RegisterPage() {
                   </div>
                 </div>
               ) : null}
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                disabled={isSubmitting || isLoggedInUser}
+                className="w-full inline-flex items-center justify-center gap-3 rounded-full border border-zinc-300 dark:border-zinc-700 px-6 py-3 text-sm font-medium uppercase tracking-[0.12em] hover:bg-zinc-100 dark:hover:bg-zinc-900 transition disabled:opacity-60"
+              >
+                <span className="text-base font-bold">G</span>
+                {isLoggedInUser ? "Google account connected" : "Continue with Google"}
+              </button>
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full h-px dark:bg-zinc-800 bg-zinc-300" />
+                </div>
+                <div className="relative flex justify-center text-xs">
+                  <span className="dark:bg-zinc-950/40 bg-white px-2 text-zinc-500">Or complete with email</span>
+                </div>
+              </div>
               {/* Full Name */}
               <div className="flex flex-col gap-2">
                 <label className="text-[0.75rem] uppercase tracking-[0.18em] dark:text-zinc-400 text-zinc-700 font-medium">
@@ -653,4 +724,3 @@ export default function RegisterPage() {
     </div>
   );
 }
-

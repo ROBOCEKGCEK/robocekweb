@@ -78,6 +78,9 @@ export default function DashboardPage() {
   const [publishSuccess, setPublishSuccess] = useState("");
   const [publishError, setPublishError] = useState("");
   const [showPublishModal, setShowPublishModal] = useState(false);
+  const isApprovedMember =
+    profile?.status?.trim().toLowerCase() === "approved" ||
+    profile?.status?.trim().toLowerCase() === "verified";
   const [showEditProfileModal, setShowEditProfileModal] = useState(false);
 
   // Form fields
@@ -324,7 +327,9 @@ export default function DashboardPage() {
                       Membership ID
                     </p>
                     <p className="mt-1 sm:mt-2 break-all text-xs sm:text-sm font-medium text-black dark:text-zinc-100">
-                      {profile?.membershipId ? profile.membershipId : "Pending Admin Confirmation"}
+                      {isApprovedMember && profile?.membershipId
+                        ? profile.membershipId
+                        : "Pending Admin Confirmation"}
                     </p>
                   </div>
                   <div className="rounded-xl sm:rounded-2xl border border-zinc-200 bg-white p-3 sm:p-4 dark:border-zinc-800 dark:bg-black/40">
@@ -656,7 +661,9 @@ export default function DashboardPage() {
                   <div>
                     <dt className="text-zinc-500 dark:text-zinc-400">Membership ID</dt>
                     <dd className="mt-1 break-all font-medium text-black dark:text-zinc-100">
-                      {profile?.membershipId ? profile.membershipId : "Pending Admin Confirmation"}
+                      {isApprovedMember && profile?.membershipId
+                        ? profile.membershipId
+                        : "Pending Admin Confirmation"}
                     </dd>
                   </div>
                   <div>

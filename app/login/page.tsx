@@ -9,16 +9,14 @@ import UiIcon from "../components/UiIcon";
 import {
   browserLocalPersistence,
   browserSessionPersistence,
+  GoogleAuthProvider,
   sendPasswordResetEmail,
   setPersistence,
+  signInWithPopup,
   signInWithEmailAndPassword,
-  signOut,
 } from "firebase/auth";
 import { auth, db } from "../firebase/client";
-import {
-  doc,
-  getDoc,
-} from "firebase/firestore";
+import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -29,6 +27,59 @@ export default function LoginPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSendingReset, setIsSendingReset] = useState(false);
+
+  const handleGoogleSignIn = async () => {
+    setErrorMessage("");
+    setStatusMessage("");
+
+    if (!auth || !db) {
+      setErrorMessage("Firebase authentication is not configured. Please check environment variables.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await setPersistence(
+        auth,
+        rememberMe ? browserLocalPersistence : browserSessionPersistence,
+      );
+      const credential = await signInWithPopup(auth, new GoogleAuthProvider());
+      const userRef = doc(db, "users", credential.user.uid);
+      const profileSnap = await getDoc(userRef);
+
+      if (!profileSnap.exists()) {
+        await setDoc(userRef, {
+          uid: credential.user.uid,
+          fullName: credential.user.displayName || "",
+          email: credential.user.email || "",
+          phoneNumber: "",
+          phone: "",
+          branch: "",
+          yearSemester: "",
+          year: "",
+          interests: [],
+          comments: "",
+          status: "Pending Approval",
+          membershipId: null,
+          createdAt: serverTimestamp(),
+        });
+      }
+
+      setStatusMessage("Signed in with Google. Redirecting...");
+      router.replace("/dashboard");
+    } catch (authErr: unknown) {
+      const errCode = (authErr as { code?: string })?.code || "";
+      if (errCode === "auth/popup-closed-by-user") {
+        setErrorMessage("Google sign-in was cancelled.");
+      } else if (errCode === "auth/account-exists-with-different-credential") {
+        setErrorMessage("An account already exists with this email. Sign in using your password.");
+      } else {
+        setErrorMessage(authErr instanceof Error ? authErr.message : "Google sign-in failed.");
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const handleForgotPassword = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -102,24 +153,7 @@ export default function LoginPage() {
         rememberMe ? browserLocalPersistence : browserSessionPersistence,
       );
 
-      // Direct Firebase Auth Sign-in with Email & Password
-      // (Bypasses unauthenticated Firestore queries, complying with security rules)
-      const cred = await signInWithEmailAndPassword(auth, trimmedEmail, trimmedPassword);
-
-      if (cred.user) {
-        // Authenticated session established: safe to read user's own profile
-        const profileSnap = await getDoc(doc(db, "users", cred.user.uid));
-
-        if (profileSnap.exists()) {
-          const st = (profileSnap.data().status || "").toString().toLowerCase();
-          if (st && st !== "approved" && st !== "verified") {
-            await signOut(auth);
-            setErrorMessage("Your account is pending admin approval. Please wait for confirmation or contact robocek@gcek.ac.in.");
-            setIsSubmitting(false);
-            return;
-          }
-        }
-      }
+      await signInWithEmailAndPassword(auth, trimmedEmail, trimmedPassword);
 
       setStatusMessage("Signed in successfully. Redirecting...");
       router.replace("/dashboard");
@@ -303,6 +337,15 @@ export default function LoginPage() {
                 </button>
               </div>
             </form>
+            <button
+              type="button"
+              onClick={handleGoogleSignIn}
+              disabled={isSubmitting}
+              className="mt-4 w-full inline-flex items-center justify-center gap-3 rounded-full border border-zinc-300 dark:border-zinc-700 px-6 py-3 text-sm font-medium uppercase tracking-[0.12em] hover:bg-zinc-100 dark:hover:bg-zinc-900 transition disabled:opacity-60"
+            >
+              <span className="text-base font-bold">G</span>
+              {isSubmitting ? "Signing In..." : "Continue with Google"}
+            </button>
             {/* Divider */}
             <div className="relative my-6">
               <div className="absolute inset-0 flex items-center">
@@ -370,4 +413,3 @@ export default function LoginPage() {
     </div>
   );
 }
-
