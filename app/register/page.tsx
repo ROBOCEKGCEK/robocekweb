@@ -667,18 +667,6 @@ export default function RegisterPage() {
                   <UiIcon name="bolt" className="mr-1 inline h-4 w-4 align-text-bottom" />
                   Important
                 </p>
-                <p className="text-xs dark:text-zinc-300 text-zinc-800 leading-relaxed">
-                  After filling out this form, please send an email to{" "}
-                  <a
-                    href="mailto:robocek@gcek.ac.in"
-                    className="font-semibold dark:text-zinc-50 text-black hover:underline"
-                  >
-                    robocek@gcek.ac.in
-                  </a>{" "}
-                  with your details and the form information you just submitted.
-                  Please mention your name and branch in the email subject line
-                  for faster processing.
-                </p>
                 <p className="text-xs dark:text-zinc-400 text-zinc-600 mt-3">
                   <UiIcon name="info" className="mr-1 inline h-4 w-4 align-text-bottom" />
                   <span className="italic">Tip:</span> Also check the
