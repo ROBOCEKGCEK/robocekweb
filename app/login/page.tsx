@@ -20,6 +20,10 @@ import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 
 export default function LoginPage() {
   const router = useRouter();
+  const returnTo =
+    typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("returnTo")
+      : null;
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
@@ -66,7 +70,7 @@ export default function LoginPage() {
       }
 
       setStatusMessage("Signed in with Google. Redirecting...");
-      router.replace("/dashboard");
+      router.replace(returnTo?.startsWith("/") ? returnTo : "/dashboard");
     } catch (authErr: unknown) {
       const errCode = (authErr as { code?: string })?.code || "";
       if (errCode === "auth/popup-closed-by-user") {
@@ -156,7 +160,7 @@ export default function LoginPage() {
       await signInWithEmailAndPassword(auth, trimmedEmail, trimmedPassword);
 
       setStatusMessage("Signed in successfully. Redirecting...");
-      router.replace("/dashboard");
+      router.replace(returnTo?.startsWith("/") ? returnTo : "/dashboard");
     } catch (authErr: unknown) {
       const errCode = (authErr as { code?: string })?.code || "";
       const errStr = authErr instanceof Error ? authErr.message : "";

@@ -26,6 +26,10 @@ import { auth, db } from "../firebase/client";
 
 export default function RegisterPage() {
   const router = useRouter();
+  const returnTo =
+    typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("returnTo")
+      : null;
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
@@ -337,7 +341,7 @@ export default function RegisterPage() {
             </span>
           </Link>
           <Link
-            href="/login"
+            href={returnTo?.startsWith("/") ? `/login?returnTo=${encodeURIComponent(returnTo)}` : "/login"}
             className="inline-flex items-center justify-center rounded-full border
               dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-zinc-100 dark:hover:text-zinc-50 dark:hover:bg-zinc-900/50
               border-zinc-400 text-zinc-700 hover:border-zinc-800 hover:text-black hover:bg-gray-100
@@ -398,7 +402,7 @@ export default function RegisterPage() {
                       Refresh status
                     </button>
                     <Link
-                      href="/login"
+                      href={returnTo?.startsWith("/") ? `/login?returnTo=${encodeURIComponent(returnTo)}` : "/login"}
                       className="text-xs underline text-zinc-700 dark:text-zinc-300"
                     >
                       Go to Login

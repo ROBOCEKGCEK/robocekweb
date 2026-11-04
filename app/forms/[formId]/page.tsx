@@ -476,6 +476,34 @@ export default function StandaloneFormPage({
                     Non-Members: {formConfig.nonMemberFee || formConfig.registrationFee || "₹50"}
                   </span>
                 </div>
+              ) : !currentUser ? (
+                <div className="py-12 text-center space-y-5">
+                  <span className="text-emerald-400 flex justify-center">
+                    <UiIcon name="lock" className="h-10 w-10" />
+                  </span>
+                  <div className="space-y-2">
+                    <h2 className="text-lg font-semibold dark:text-zinc-200 text-zinc-800">
+                      Sign in to register
+                    </h2>
+                    <p className="text-xs dark:text-zinc-500 text-zinc-600">
+                      Please sign in or create an account to fill out this form.
+                    </p>
+                  </div>
+                  <div className="flex flex-col sm:flex-row justify-center gap-3">
+                    <Link
+                      href={`/login?returnTo=${encodeURIComponent(`/forms/${formId}`)}`}
+                      className="inline-flex items-center justify-center rounded-full bg-black dark:bg-white px-6 py-3 text-xs font-semibold uppercase tracking-wider text-white dark:text-black transition hover:opacity-80"
+                    >
+                      Sign in
+                    </Link>
+                    <Link
+                      href={`/register?returnTo=${encodeURIComponent(`/forms/${formId}`)}`}
+                      className="inline-flex items-center justify-center rounded-full border dark:border-zinc-700 border-zinc-300 px-6 py-3 text-xs font-semibold uppercase tracking-wider transition hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                    >
+                      Register
+                    </Link>
+                  </div>
+                </div>
               ) : (
                 <span className="px-3 py-1 rounded-full text-[0.65rem] font-semibold uppercase tracking-widest bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 font-mono">
                   <UiIcon name="check" className="inline h-3 w-3 align-text-bottom" /> Free Registration for Everyone
