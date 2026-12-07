@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import ThemeToggle from "../ThemeToggle";
 import UiIcon from "../components/UiIcon";
 import { collection, getDocs, doc, getDoc, addDoc } from "firebase/firestore";
@@ -119,6 +120,7 @@ function formatFieldToString(val: any, fallback = ""): string {
 }
 
 export default function EventsPage() {
+  const router = useRouter();
   const [events, setEvents] = useState<ClubEvent[]>(sampleEvents);
   const [loading, setLoading] = useState(true);
   const [filterCategory, setFilterCategory] = useState("All");
@@ -186,6 +188,7 @@ export default function EventsPage() {
       try {
         const eventsRef = collection(db, "events");
         const snapshot = await getDocs(eventsRef);
+        let eventsToUse = sampleEvents;
         if (!snapshot.empty) {
           const fetched: ClubEvent[] = snapshot.docs.map((docSnap) => {
             const data = docSnap.data();
@@ -227,22 +230,23 @@ export default function EventsPage() {
               maxResponses: data.maxResponses ?? null,
             };
           });
-          setEvents(fetched);
+          eventsToUse = fetched;
+        }
+        setEvents(eventsToUse);
 
-          // Auto-open registration modal if URL query has ?register=id or ?form=id
-          if (typeof window !== "undefined") {
-            const urlParams = new URLSearchParams(window.location.search);
-            const autoTarget = urlParams.get("register") || urlParams.get("form");
-            if (autoTarget && fetched.length > 0) {
-              const targetClean = autoTarget.trim().toLowerCase();
-              const found = fetched.find(
-                (e) =>
-                  e.id.toLowerCase() === targetClean ||
-                  e.title.toLowerCase().replace(/[^a-z0-9]/g, "-").replace(/^-+|-+$/g, "") === targetClean
-              );
-              if (found && (found.hasRegistrationForm || found.registrationUrl)) {
-                setRegisteringEvent(found);
-              }
+        // Auto-open registration modal if URL query has ?register=id or ?form=id
+        if (typeof window !== "undefined") {
+          const urlParams = new URLSearchParams(window.location.search);
+          const autoTarget = urlParams.get("register") || urlParams.get("form");
+          if (autoTarget) {
+            const targetClean = autoTarget.trim().toLowerCase();
+            const found = eventsToUse.find(
+              (e) =>
+                e.id.toLowerCase() === targetClean ||
+                e.title.toLowerCase().replace(/[^a-z0-9]/g, "-").replace(/^-+|-+$/g, "") === targetClean
+            );
+            if (found && (found.hasRegistrationForm || found.registrationUrl)) {
+              setRegisteringEvent(found);
             }
           }
         }
@@ -304,12 +308,15 @@ export default function EventsPage() {
 
   const isAppliedFeeFree = appliedEventFee.toLowerCase() === "free" || appliedEventFee === "₹0" || appliedEventFee === "0" || !registeringEvent?.isPaid;
   const isEventPaymentRequired = Boolean(registeringEvent?.isPaid) && !isAppliedFeeFree;
+  const registrationLoginUrl = registeringEvent
+    ? `/login?returnTo=${encodeURIComponent(`/events?register=${encodeURIComponent(registeringEvent.id)}`)}`
+    : "/login";
 
   const handleRegistrationSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!db || !registeringEvent) return;
     if (!currentUser) {
-      setRegError("Please sign in before submitting a registration.");
+      router.push(registrationLoginUrl);
       return;
     }
     setRegError("");
@@ -591,6 +598,20 @@ export default function EventsPage() {
               </div>
             ) : (
               <form onSubmit={handleRegistrationSubmit} className="space-y-4 text-xs">
+                {!currentUser ? (
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3">
+                    <p className="text-zinc-600 dark:text-zinc-300">
+                      Sign in to submit. You&apos;ll return to this event form after login.
+                    </p>
+                    <Link
+                      href={registrationLoginUrl}
+                      className="shrink-0 rounded-lg bg-emerald-600 px-3 py-2 font-semibold text-white transition hover:bg-emerald-500"
+                    >
+                      Sign in
+                    </Link>
+                  </div>
+                ) : null}
+
                 {regError ? (
                   <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs">
                     <UiIcon name="alert" className="mr-1 inline h-4 w-4 align-text-bottom" />
