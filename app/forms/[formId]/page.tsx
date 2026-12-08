@@ -8,6 +8,7 @@ import UiIcon from "../../components/UiIcon";
 import { doc, getDoc, getDocs, addDoc, collection } from "firebase/firestore";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { auth, db } from "../../firebase/client";
+import { signInWithGoogle } from "../../firebase/googleSignIn";
 
 interface CustomFormField {
   id: string;
@@ -70,6 +71,7 @@ export default function StandaloneFormPage({
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGoogleSigningIn, setIsGoogleSigningIn] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successInfo, setSuccessInfo] = useState<{ message: string; whatsappLink?: string } | null>(null);
   const [qrLoadError, setQrLoadError] = useState(false);
@@ -311,6 +313,25 @@ export default function StandaloneFormPage({
   const isFeeFree = activeFee.toLowerCase() === "free" || activeFee === "₹0" || activeFee === "0";
   const isPaymentRequired = Boolean(formConfig?.isPaid) && !isFeeFree;
 
+  const handleGoogleSignIn = async () => {
+    setErrorMessage("");
+    setIsGoogleSigningIn(true);
+    try {
+      await signInWithGoogle();
+    } catch (error) {
+      const code = (error as { code?: string })?.code;
+      setErrorMessage(
+        code === "auth/popup-closed-by-user"
+          ? "Google sign-in was cancelled."
+          : error instanceof Error
+            ? error.message
+            : "Google sign-in failed."
+      );
+    } finally {
+      setIsGoogleSigningIn(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!db || !formConfig) return;
@@ -467,26 +488,17 @@ export default function StandaloneFormPage({
           {/* Form Header */}
           <div className="border-b dark:border-zinc-800 border-zinc-200 pb-6 space-y-3">
             <div className="flex items-center gap-2 flex-wrap">
-              {formConfig.isPaid ? (
-                <div className="flex items-center gap-2 flex-wrap font-mono text-[0.65rem]">
-                  <span className="px-3 py-1 rounded-full font-semibold uppercase tracking-wider bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                    <UiIcon name="bolt" className="inline h-3 w-3 align-text-bottom" /> ROBOCEK Members: {formConfig.isFreeForMembers ? "FREE" : (formConfig.memberFee || "FREE")}
-                  </span>
-                  <span className="px-3 py-1 rounded-full font-semibold uppercase tracking-wider bg-amber-500/10 text-amber-400 border border-amber-500/30">
-                    Non-Members: {formConfig.nonMemberFee || formConfig.registrationFee || "₹50"}
-                  </span>
-                </div>
-              ) : !currentUser ? (
-                <div className="py-12 text-center space-y-5">
+              {!currentUser ? (
+                <div className="py-8 text-center space-y-4">
                   <span className="text-emerald-400 flex justify-center">
                     <UiIcon name="lock" className="h-10 w-10" />
                   </span>
                   <div className="space-y-2">
                     <h2 className="text-lg font-semibold dark:text-zinc-200 text-zinc-800">
-                      Sign in to register
+                      Sign in to submit this form
                     </h2>
                     <p className="text-xs dark:text-zinc-500 text-zinc-600">
-                      Please sign in or create an account to fill out this form.
+                      An account is required to submit a response. After signing in, you can continue with this form.
                     </p>
                   </div>
                   <div className="flex flex-col sm:flex-row justify-center gap-3">
@@ -494,8 +506,16 @@ export default function StandaloneFormPage({
                       href={`/login?returnTo=${encodeURIComponent(`/forms/${formId}`)}`}
                       className="inline-flex items-center justify-center rounded-full bg-black dark:bg-white px-6 py-3 text-xs font-semibold uppercase tracking-wider text-white dark:text-black transition hover:opacity-80"
                     >
-                      Sign in
+                      Sign in with email
                     </Link>
+                    <button
+                      type="button"
+                      onClick={handleGoogleSignIn}
+                      disabled={isGoogleSigningIn}
+                      className="inline-flex items-center justify-center rounded-full border dark:border-zinc-700 border-zinc-300 px-6 py-3 text-xs font-semibold uppercase tracking-wider transition hover:bg-zinc-100 dark:hover:bg-zinc-900 disabled:opacity-50"
+                    >
+                      {isGoogleSigningIn ? "Signing in..." : "Sign in with Google"}
+                    </button>
                     <Link
                       href={`/register?returnTo=${encodeURIComponent(`/forms/${formId}`)}`}
                       className="inline-flex items-center justify-center rounded-full border dark:border-zinc-700 border-zinc-300 px-6 py-3 text-xs font-semibold uppercase tracking-wider transition hover:bg-zinc-100 dark:hover:bg-zinc-900"
@@ -503,6 +523,15 @@ export default function StandaloneFormPage({
                       Register
                     </Link>
                   </div>
+                </div>
+              ) : formConfig.isPaid ? (
+                <div className="flex items-center gap-2 flex-wrap font-mono text-[0.65rem]">
+                  <span className="px-3 py-1 rounded-full font-semibold uppercase tracking-wider bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                    <UiIcon name="bolt" className="inline h-3 w-3 align-text-bottom" /> ROBOCEK Members: {formConfig.isFreeForMembers ? "FREE" : (formConfig.memberFee || "FREE")}
+                  </span>
+                  <span className="px-3 py-1 rounded-full font-semibold uppercase tracking-wider bg-amber-500/10 text-amber-400 border border-amber-500/30">
+                    Non-Members: {formConfig.nonMemberFee || formConfig.registrationFee || "₹50"}
+                  </span>
                 </div>
               ) : (
                 <span className="px-3 py-1 rounded-full text-[0.65rem] font-semibold uppercase tracking-widest bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 font-mono">
@@ -834,7 +863,7 @@ export default function StandaloneFormPage({
               <div className="pt-4">
                 <button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={!currentUser || isSubmitting || isGoogleSigningIn}
                   className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold uppercase tracking-wider text-xs transition disabled:opacity-50 shadow-xl shadow-emerald-600/30 cursor-pointer"
                 >
                   {isSubmitting ? "Submitting Registration..." : "Submit Registration"}

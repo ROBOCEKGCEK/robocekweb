@@ -9,6 +9,7 @@ import UiIcon from "../components/UiIcon";
 import { collection, getDocs, doc, getDoc, addDoc } from "firebase/firestore";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { auth, db } from "../firebase/client";
+import { signInWithGoogle } from "../firebase/googleSignIn";
 
 type ClubEvent = {
   id: string;
@@ -138,6 +139,7 @@ export default function EventsPage() {
     utrNumber: "",
   });
   const [isSubmittingReg, setIsSubmittingReg] = useState(false);
+  const [isGoogleSigningIn, setIsGoogleSigningIn] = useState(false);
   const [regError, setRegError] = useState("");
   const [regSuccessInfo, setRegSuccessInfo] = useState<{ message: string; whatsappLink?: string } | null>(null);
   const [qrLoadError, setQrLoadError] = useState(false);
@@ -311,6 +313,25 @@ export default function EventsPage() {
   const registrationLoginUrl = registeringEvent
     ? `/login?returnTo=${encodeURIComponent(`/events?register=${encodeURIComponent(registeringEvent.id)}`)}`
     : "/login";
+
+  const handleGoogleSignIn = async () => {
+    setRegError("");
+    setIsGoogleSigningIn(true);
+    try {
+      await signInWithGoogle();
+    } catch (error) {
+      const code = (error as { code?: string })?.code;
+      setRegError(
+        code === "auth/popup-closed-by-user"
+          ? "Google sign-in was cancelled."
+          : error instanceof Error
+            ? error.message
+            : "Google sign-in failed."
+      );
+    } finally {
+      setIsGoogleSigningIn(false);
+    }
+  };
 
   const handleRegistrationSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -607,8 +628,16 @@ export default function EventsPage() {
                       href={registrationLoginUrl}
                       className="shrink-0 rounded-lg bg-emerald-600 px-3 py-2 font-semibold text-white transition hover:bg-emerald-500"
                     >
-                      Sign in
+                      Sign in with email
                     </Link>
+                    <button
+                      type="button"
+                      onClick={handleGoogleSignIn}
+                      disabled={isGoogleSigningIn}
+                      className="shrink-0 rounded-lg border border-zinc-700 px-3 py-2 font-semibold text-zinc-800 transition hover:bg-zinc-100 dark:text-white dark:hover:bg-zinc-800 disabled:opacity-50"
+                    >
+                      {isGoogleSigningIn ? "Signing in..." : "Sign in with Google"}
+                    </button>
                   </div>
                 ) : null}
 
@@ -790,7 +819,7 @@ export default function EventsPage() {
                   </button>
                   <button
                     type="submit"
-                    disabled={isSubmittingReg}
+                    disabled={!currentUser || isSubmittingReg || isGoogleSigningIn}
                     className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold uppercase tracking-wider text-xs transition disabled:opacity-50 shadow-lg shadow-emerald-600/20"
                   >
                     {isSubmittingReg ? "Submitting Registration..." : "Complete Registration"}

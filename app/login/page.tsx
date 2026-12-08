@@ -9,14 +9,12 @@ import UiIcon from "../components/UiIcon";
 import {
   browserLocalPersistence,
   browserSessionPersistence,
-  GoogleAuthProvider,
   sendPasswordResetEmail,
   setPersistence,
-  signInWithPopup,
   signInWithEmailAndPassword,
 } from "firebase/auth";
 import { auth, db } from "../firebase/client";
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import { signInWithGoogle } from "../firebase/googleSignIn";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -47,27 +45,7 @@ export default function LoginPage() {
         auth,
         rememberMe ? browserLocalPersistence : browserSessionPersistence,
       );
-      const credential = await signInWithPopup(auth, new GoogleAuthProvider());
-      const userRef = doc(db, "users", credential.user.uid);
-      const profileSnap = await getDoc(userRef);
-
-      if (!profileSnap.exists()) {
-        await setDoc(userRef, {
-          uid: credential.user.uid,
-          fullName: credential.user.displayName || "",
-          email: credential.user.email || "",
-          phoneNumber: "",
-          phone: "",
-          branch: "",
-          yearSemester: "",
-          year: "",
-          interests: [],
-          comments: "",
-          status: "Pending Approval",
-          membershipId: null,
-          createdAt: serverTimestamp(),
-        });
-      }
+      await signInWithGoogle();
 
       setStatusMessage("Signed in with Google. Redirecting...");
       router.replace(returnTo?.startsWith("/") ? returnTo : "/dashboard");
